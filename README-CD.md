@@ -55,6 +55,16 @@
 * To verify webhook is receiving payloads you do exactly what i stated above, you can run `sudo journalctl -u webhook.service -f` This gives you a live look at the service so if it recives a payload it will update live. 
     * For Docker you run `docker ps` which will load up a list of running containers. Assuming everything ran correctly and the script pulled the latest image and ran it, in `docker ps` you should see the new image and if ran quickly after running the script you should see running for a few seconds not however long it was before. 
 
+* [Link to definition file](/deployment/webhook.conf)
+
+
+### 2
+
+* Inside my webhook service file from top to bottom.
+    * the begging gives essentially the baseline details that are needed, like its `id`, what command to execute when ran, what directory its working in, a `response-message` and then a `trigger rule`.
+    * The `"and":` essentially works like normal and ors, for the `conf`file to work all sub rules below it must work as well.
+    * the first match is for the `type": "payload-hmac-sha256"` which is used by Github. this is what you compare your secret in your github webhooks to. they get a sha256 hash and if they match it confirms its the correct github and continues.
+
 ### Part 2 Sources
 
 * [Webhooks](https://docs.github.com/en/webhooks/webhook-events-and-payloads)
