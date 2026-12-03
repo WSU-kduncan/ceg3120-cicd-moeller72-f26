@@ -11,7 +11,7 @@
   * The instance type was `T2.medium`
   * The recommended storage type in the overview was `30GBs` but I think that could realistically be reduced a bit.
   * The SG configuration was largely all inbound rules in image 
-    * ![Security Group](Images_proj7/Securitygroup.png.png)
+    * ![Security Group](Images_proj7/Securitygroup.png)
     * A majority of these IP ranges belong to the list of [api.github.com/meta](https://api.github.com/meta)
     * The SSH rules were for my personal IP and the schools CIDR range. (Note: There are quite a few port `22` with a `/32` this was because I found myself working on this at multiple places. Second note, i removed most of the `/32` for `ssh`)
     * Port `8080` allows my service to run to any source, and the port `9000` is the default port for webhook service.
