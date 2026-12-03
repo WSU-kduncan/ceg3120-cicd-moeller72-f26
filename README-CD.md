@@ -121,59 +121,6 @@ To ensure it started and ran automatically you ran
 
 * There are a few ways to verify a successful payload delivery. The easiest being if it ran correctly you would check with `http:ec2pubip:9000/hooks/{id}` in your browser and if you make big obvious changes like I did you can see it update from the last versions. Another more simple way is going to the `Webhooks` tab in GitHub settings and the webhook will tell you if the last delivery was successful or not. Lastly (A way to confirm that it both, verify a successful payload delivery, and validate your webhook only triggers when requests are coming from GitHub). Inside of your EC2 instance do a command like `curl -X POST http://localhost:9000/hooks/{id}`. This curl uses `-X POST` to use `POST` instead of `GET` so you can send this command with your link and it should say something along the line of `"Hook rules were not satisfied."` So still inside of the EC2 instance run `sudo journalctl -u webhook.service -f` This will run the utility that will query logs, you us `-u webhook.services` to filter logs to show webhook ones then the `-f` essentially keeps the terminal open and prints logs as they happen.
 
-* (AI disclaimer) I knew that `journalctl`  existed we used it in class a few times, but I couldn't for the life of me remember how to use it or (at the time) the name so I used Gemini and asked it: 
-
-    * Prompt "what is the command in ubuntu that allows you to see a live feed of active services"
-
-    * it returned `"journalctl -f"` from there i looked up the other tags and how to use it properly.
-
-* (AI disclaimer 2) During the creation of the `webhook.conf` I found a vast majority of the sub rules in a few sources linked bellow, however when making it I kept messing up proper placement and indentation in the `conf` file. So with knowing the rules I was going to add I used ChatGPT to help me make the conf file with the provided Information
-    * Prompt "Hello, I need help developing a configuration file for a webhook service. I have the required rules and set up but i keep messing up building it. Im naming it redeploy, It needs to be able to execute a execute a command script. and the trigger rules are payload-hmac-sha256  from the source header. Another rule is to have a completed value for an action and  have a success value for workflow_run.conclusion" 
-    * With this prompt it spouted useless word vomit like usual but it did give me a almost completed version so I simply edited from there (AI generated version below). When looking through the links I never saw the whole "response message" tab (probably skimmed over it) but I figured it simply displays that message when ran and it did so i kept it in.
-
-```
-[
-  {
-    "id": "redeploy",
-    "execute-command": "/path/to/your/command.sh",
-    "response-message": "Redeploying API server."
-    "trigger-rule": {
-      "and": [
-        {
-          "match": {
-            "type": "payload-hmac-sha256",
-            "secret": "YOUR_SECRET",
-            "parameter": {
-              "source": "header",
-              "name": "X-Hub-Signature-256"
-            }
-          }
-        },
-        {
-          "match": {
-            "type": "value",
-            "value": "completed",
-            "parameter": {
-              "source": "payload",
-              "name": "action"
-            }
-          }
-        },
-        {
-          "match": {
-            "type": "value",
-            "value": "success",
-            "parameter": {
-              "source": "payload",
-              "name": "workflow_run.conclusion"
-            }
-          }
-        }
-      ]
-    }
-  }
-]
-```
 
 
 ### 2 Github vs. Docker webhooks.
@@ -276,3 +223,61 @@ To ensure it started and ran automatically you ran
 * [GitHub - Viewing webhook deliveries](https://docs.github.com/en/webhooks/testing-and-troubleshooting-webhooks/viewing-webhook-deliveries)
 
 * Note: Many of the sources seen in part 2-3 were used for more than only part 2-3, rather it was mostly used there. There were a handful of them were used in Part all 3 parts. I'm just splitting them into parts to more show what section it was most utilized in.
+
+
+* AI usage.
+
+* (AI disclaimer) I knew that `journalctl`  existed we used it in class a few times, but I couldn't for the life of me remember how to use it or (at the time) the name so I used Gemini and asked it: 
+
+    * Prompt "what is the command in ubuntu that allows you to see a live feed of active services"
+
+    * it returned `"journalctl -f"` from there i looked up the other tags and how to use it properly.
+
+* (AI disclaimer 2) During the creation of the `webhook.conf` I found a vast majority of the sub rules in a few sources linked bellow, however when making it I kept messing up proper placement and indentation in the `conf` file. So with knowing the rules I was going to add I used ChatGPT to help me make the conf file with the provided Information
+    * Prompt "Hello, I need help developing a configuration file for a webhook service. I have the required rules and set up but i keep messing up building it. I'm naming it redeploy, It needs to be able to execute a execute a command script. and the trigger rules are payload-hmac-sha256  from the source header. Another rule is to have a completed value for an action and  have a success value for workflow_run.conclusion" 
+    * With this prompt it spouted useless word vomit like usual but it did give me a almost completed version so I simply edited from there (AI generated version below). When looking through the links I never saw the whole "response message" tab (probably skimmed over it) but I figured it simply displays that message when ran and it did so i kept it in.
+
+```
+[
+  {
+    "id": "redeploy",
+    "execute-command": "/path/to/your/command.sh",
+    "response-message": "Redeploying API server."
+    "trigger-rule": {
+      "and": [
+        {
+          "match": {
+            "type": "payload-hmac-sha256",
+            "secret": "YOUR_SECRET",
+            "parameter": {
+              "source": "header",
+              "name": "X-Hub-Signature-256"
+            }
+          }
+        },
+        {
+          "match": {
+            "type": "value",
+            "value": "completed",
+            "parameter": {
+              "source": "payload",
+              "name": "action"
+            }
+          }
+        },
+        {
+          "match": {
+            "type": "value",
+            "value": "success",
+            "parameter": {
+              "source": "payload",
+              "name": "workflow_run.conclusion"
+            }
+          }
+        }
+      ]
+    }
+  }
+]
+```
+* For note my biggest issue with this was when typing it in vim it kept breaking and freezing, as well when I'd try to indent it put things all over the place So i just thought since I know what I'm trying to add ill just make AI make a clean version to paste in then edit a bit.
