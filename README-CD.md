@@ -24,7 +24,7 @@
 ## Part 2
 
 ### 1
-* To install [adnanhs `webhook`](https://github.com/adnanh/webhook) For me, I ran my EC2 instance on Ubuntu, so youd use the instructions for Ubuntu 17.04 or later `sudo apt-get install webhook` 
+* To install [adnanhs `webhook`](https://github.com/adnanh/webhook) For me, I ran my EC2 instance on Ubuntu, so you'd use the instructions for Ubuntu 17.04 or later `sudo apt-get install webhook` 
 
 * To see if it installed you can simply type `webhook --version` this should at the time of typing produce a v2.8.0.
 
@@ -50,9 +50,9 @@
 
     ```
 
-* (Sorry a bit length) This essentially walks through the set up finding the `webhooks.conf` file finding the hook with the id name i gave it then loading it.
+* (Sorry a bit lengthy) This essentially walks through the set up finding the `webhooks.conf` file finding the hook with the id name i gave it then loading it.
 
-* To verify webhook is receiving payloads you do exactly what i stated above, you can run `sudo journalctl -u webhook.service -f` This gives you a live look at the service so if it recives a payload it will update live. 
+* To verify webhook is receiving payloads you do exactly what i stated above, you can run `sudo journalctl -u webhook.service -f` This gives you a live look at the service so if it receives a payload it will update live. 
     * For Docker you run `docker ps` which will load up a list of running containers. Assuming everything ran correctly and the script pulled the latest image and ran it, in `docker ps` you should see the new image and if ran quickly after running the script you should see running for a few seconds not however long it was before. 
 
 * [Link to definition file](/deployment/webhook.conf)
@@ -62,8 +62,18 @@
 
 * Inside my webhook service file from top to bottom.
     * the begging gives essentially the baseline details that are needed, like its `id`, what command to execute when ran, what directory its working in, a `response-message` and then a `trigger rule`.
-    * The `"and":` essentially works like normal and ors, for the `conf`file to work all sub rules below it must work as well.
-    * the first match is for the `type": "payload-hmac-sha256"` which is used by Github. this is what you compare your secret in your github webhooks to. they get a sha256 hash and if they match it confirms its the correct github and continues.
+    * The `"and":` essentially works like normal and/or, for the `conf` file to work all sub rules below it must work as well.
+    * the first `match` is for the `type": "payload-hmac-sha256"` which is used by GitHub. this is what you compare your secret in your GitHub webhooks to. they get a `sha256` hash and if they match it confirms its the correct GitHub and continues.
+    * The second `match` was for actions. This was set to a value of `completed` from the source `payload`. This will make the webhook wait until the GitHub action completed which ensured that DockerHub will get the updated image before pulling.
+    * The Last `match` was for `workflow_run.conclusion` with a value of `success` this will make it where it will only deploy the command if it succeeds, if it doesn't it wont run the script.
+* To enable and start the webhook service you would run
+  * `sudo systemctl start webhook.service`
+  * `sudo systemctl enable webhook.service`
+* These commands first start the service then enable will make it start in the future when you boot your instance.
+
+* Like stated previously one of the best ways to verify that your `webhook` service is capturing payloads and triggering the script is with `sudo journalctl -u webhook.service -f` This allows you to see real time feedback if it receives any payloads. If your `webhook.conf` file isn't fully filled in with a required `"payload-hmac-sha256"` requirement you can simply run `curl -X POST http://localhost:9000/hooks/{id}` If there is no secret requirement it should run and trigger the bash script. 
+
+* [Link To Service File](deployment/webhook.service)
 
 ### Part 2 Sources
 
@@ -107,16 +117,16 @@
 * To configure a GitHub Webhook, on GitHub go to settings in the repo you intend to add a webhook too. Then go to the Webhook tab. Within the webhook tab click `Add webhook`. The way to link this to your EC2 instance is your payload URL. In my case `http://100.62.144.234:9000/hooks/redeploy` this is the public IP of my EC2 instance, the port (and the default port) to `webhook.service`. Then `hooks` which is the default endpoint for the `webhook` service. Followed by `redeploy` which is the ID for the `webhook.conf` file in `/etc/webhook.conf` 
     * Then you enable the `Content type` to `application/json` and in the secret tab you enter in the secret that is also inside your `webhook.conf` file. As this will verify (in my case) with a hash value that will look like `sha256=****` they confirm they match and it allows confirms that the push is coming from an authenticated GitHub repo.
 
-    * Below that keep SSL verifcation on (I suppose not 100% required to stay on if you only have `http` traffic like myself but it would be required for `https`) Then `which even would you like to trigger this webhook` is important. You want to select `Let me select individual events`. Inside your `webhook.conf` again, you want to match it with the even you configured. For my case I used `Workflow_runs` as during research i saw it can be used to confirm payloads run succesfully but also really important for this project, I added in a success value to `workflow_run.conclusion`. This can allow (`success`, `failure` `cancelled` or `skipped` ) so it only deploys if the workflow finished succefully. As well as a completed value to "action" this ensures my github action completes before continuing. In this case it wont pull the script that pulls the new docker image until its completed from the action.
-        * I chose to do `workflow_run` and the reason I used this event over something like push is sort of explained above. A requirement for this was to ensure that the GitHub action has enough time to push the new image to docker hub then allowing the EC2 instance `webhook service` to pull it once its finished. Where as Push would try to trigger the `webhook` everytime a new tag or commit was pushed to the github and didnt wait for GitHub action to finish making `workflow_run` better for this example.
+    * Below that keep SSL verification on (I suppose not 100% required to stay on if you only have `http` traffic like myself but it would be required for `https`) Then `which even would you like to trigger this webhook` is important. You want to select `Let me select individual events`. Inside your `webhook.conf` again, you want to match it with the even you configured. For my case I used `Workflow_runs` as during research i saw it can be used to confirm payloads run successfully but also really important for this project, I added in a success value to `workflow_run.conclusion`. This can allow (`success`, `failure` `cancelled` or `skipped` ) so it only deploys if the workflow finished successfully. As well as a completed value to `action` this ensures my GitHub action completes before continuing. In this case it wont pull the script that pulls the new docker image until its completed from the action.
+        * I chose to do `workflow_run` and the reason I used this event over something like push is sort of explained above. A requirement for this was to ensure that the GitHub action has enough time to push the new image to docker hub then allowing the EC2 instance `webhook service` to pull it once its finished. Where as Push would try to trigger the `webhook` every time a new tag or commit was pushed to the GitHub and didn't wait for GitHub action to finish making `workflow_run` better for this example.
 
-* There are a few ways to verify a successful payload delivery. The easiest being if it ran correctly you would check with `http:ec2pubip:9000/hooks/{id}` in your browser and if you make big obvious changes like I did you can see it update from the last versions. Another more simple way is going to the `Webhooks` tab in github settings and the webhook will tell you if the last delivery was successful or not. Lastly (A way to confirm that it both, verify a successful payload delivery, and validate your webhook only triggers when requests are coming from GitHub). Inside of your EC2 instance do a command like `curl -X POST http://localhost:9000/hooks/{id}`. This curl uses `-X POST` to use `POST` instead of `GET` so you can send this command with your link and it should say something along the line of `"Hook rules were not satisfied."` So still inside of the EC2 instance run `sudo journalctl -u webhook.service -f` This will run the utility that will query logs, you us `-u webhook.services` to filter logs to show webhook ones then the `-f` essentially keeps the terminal open and prints logs as they happen.
+* There are a few ways to verify a successful payload delivery. The easiest being if it ran correctly you would check with `http:ec2pubip:9000/hooks/{id}` in your browser and if you make big obvious changes like I did you can see it update from the last versions. Another more simple way is going to the `Webhooks` tab in GitHub settings and the webhook will tell you if the last delivery was successful or not. Lastly (A way to confirm that it both, verify a successful payload delivery, and validate your webhook only triggers when requests are coming from GitHub). Inside of your EC2 instance do a command like `curl -X POST http://localhost:9000/hooks/{id}`. This curl uses `-X POST` to use `POST` instead of `GET` so you can send this command with your link and it should say something along the line of `"Hook rules were not satisfied."` So still inside of the EC2 instance run `sudo journalctl -u webhook.service -f` This will run the utility that will query logs, you us `-u webhook.services` to filter logs to show webhook ones then the `-f` essentially keeps the terminal open and prints logs as they happen.
 
-(AI disclaimer) I knew the journalctl command existed we used it in class a few times, but I couldn't for the life of me remember how to use it or (at the time) the name so I used Gemini and asked it: 
+(AI disclaimer) I knew that `journalctl`  existed we used it in class a few times, but I couldn't for the life of me remember how to use it or (at the time) the name so I used Gemini and asked it: 
 
 "what is the command in ubuntu that allows you to see a live feed of active services"
 
-it returned "journalctl -f" from there i looked up the other tags and how to use it properly.
+it returned `"journalctl -f"` from there i looked up the other tags and how to use it properly.
 
 
 ### 2 Github vs. Docker webhooks.
