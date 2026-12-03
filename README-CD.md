@@ -225,7 +225,7 @@ To ensure it started and ran automatically you ran
 * Note: Many of the sources seen in part 2-3 were used for more than only part 2-3, rather it was mostly used there. There were a handful of them were used in Part all 3 parts. I'm just splitting them into parts to more show what section it was most utilized in.
 
 
-* AI usage.
+### AI usage.
 
 * (AI disclaimer) I knew that `journalctl`  existed we used it in class a few times, but I couldn't for the life of me remember how to use it or (at the time) the name so I used Gemini and asked it: 
 
