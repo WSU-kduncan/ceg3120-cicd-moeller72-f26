@@ -24,17 +24,18 @@
 To ensure it started and ran automatically you ran 
 `sudo systemctl status docker`
 `sudo systemctl start docker`
+`sudo systemctl enable docker`
 
 ### 3
 * To pull a container from a dockerhub repo, you can go to the repo if you know the name and you would run (example from mine) `docker pull panoramicsunroof1/cafeweb:latest` the last part (panoramic...) would change based on the image name. 
 
 * To run a container you would run. `docker run --name (name) -d -p HOST:CPORT (image name)`  
-  * for running the container the tags you use can matter, if you simply want the process to run in the background you use `-d` which is detached. this will run in the background silently and if you have something like Apache or nginx you can look at `http:localhost:HOST` to see it running. Where as `-it` flag means Interactive Terminal runs in the foreground and allows you to type commands inside the container itself.
+  * for running the container the tags you use can matter, if you simply want the process to run in the background you use `-d` which is detached. this will run in the background silently and if you have something like Apache or nginx you can look at `http://localhost:HOST` to see it running. Where as `-it` flag means Interactive Terminal runs in the foreground and allows you to type commands inside the container itself.
 * To confirm the container is running the web application youcan use what i put above `http:localhost:HOST` If everything is configured correctly and you have an index.html page it should load.
 
 ### 4 
 * The bash script was made to first stop then remove running containers on the EC2 instance. Then it will pull the `latest` tagged image from my DockerHub repo then run a new container on the pulled image.
-* To test and verify you can simply make the script in EC2 instance. I named it `docker_script.sh` and ran `chmod +x docker_script.sh` (to make it an executable) Then ran `./docker_script` This will run the script and if its formatted correctly it should stop and remove your container and pull a new image then run the new image making a brand new container. (to fully confirm make sure to edit something on the web application that gives it away.) Edit: looking back should've named it `bash_script.sh`
+* To test and verify you can simply make the script in EC2 instance. I named it `docker_script.sh` and ran `chmod +x docker_script.sh` (to make it an executable) Then ran `./docker_script.sh` This will run the script and if its formatted correctly it should stop and remove your container and pull a new image then run the new image making a brand new container. (to fully confirm make sure to edit something on the web application that gives it away.) Edit: looking back should've named it `bash_script.sh`
 
 * [Link to bash script](/deployment/docker_script.sh)
 
@@ -116,7 +117,7 @@ To ensure it started and ran automatically you ran
 * To configure a GitHub Webhook, on GitHub go to settings in the repo you intend to add a webhook too. Then go to the Webhook tab. Within the webhook tab click `Add webhook`. The way to link this to your EC2 instance is your payload URL. In my case `http://100.62.144.234:9000/hooks/redeploy` this is the public IP of my EC2 instance, the port (and the default port) to `webhook.service`. Then `hooks` which is the default endpoint for the `webhook` service. Followed by `redeploy` which is the ID for the `webhook.conf` file in `/etc/webhook.conf` 
     * Then you enable the `Content type` to `application/json` and in the secret tab you enter in the secret that is also inside your `webhook.conf` file. As this will verify (in my case) with a hash value that will look like `sha256=****` they confirm they match and it allows confirms that the push is coming from an authenticated GitHub repo.
 
-    * Below that keep SSL verification on (I suppose not 100% required to stay on if you only have `http` traffic like myself but it would be required for `https`) Then `which even would you like to trigger this webhook` is important. You want to select `Let me select individual events`. Inside your `webhook.conf` again, you want to match it with the even you configured. For my case I used `Workflow_runs` as during research i saw it can be used to confirm payloads run successfully but also really important for this project, I added in a success value to `workflow_run.conclusion`. This can allow (`success`, `failure` `cancelled` or `skipped` ) so it only deploys if the workflow finished successfully. As well as a completed value to `action` this ensures my GitHub action completes before continuing. In this case it wont pull the script that pulls the new docker image until its completed from the action.
+    * Below that keep SSL verification on (I suppose not 100% required to stay on if you only have `http` traffic like myself but it would be required for `https`) Then `which event would you like to trigger this webhook` is important. You want to select `Let me select individual events`. Inside your `webhook.conf` again, you want to match it with the even you configured. For my case I used `Workflow_runs` as during research i saw it can be used to confirm payloads run successfully but also really important for this project, I added in a success value to `workflow_run.conclusion`. This can allow (`success`, `failure` `cancelled` or `skipped` ) so it only deploys if the workflow finished successfully. As well as a completed value to `action` this ensures my GitHub action completes before continuing. In this case it wont pull the script that pulls the new docker image until its completed from the action.
         * I chose to do `workflow_run` and the reason I used this event over something like push is sort of explained above. A requirement for this was to ensure that the GitHub action has enough time to push the new image to docker hub then allowing the EC2 instance `webhook service` to pull it once its finished. Where as Push would try to trigger the `webhook` every time a new tag or commit was pushed to the GitHub and didn't wait for GitHub action to finish making `workflow_run` better for this example.
 
 * There are a few ways to verify a successful payload delivery. The easiest being if it ran correctly you would check with `http:ec2pubip:9000/hooks/{id}` in your browser and if you make big obvious changes like I did you can see it update from the last versions. Another more simple way is going to the `Webhooks` tab in GitHub settings and the webhook will tell you if the last delivery was successful or not. Lastly (A way to confirm that it both, verify a successful payload delivery, and validate your webhook only triggers when requests are coming from GitHub). Inside of your EC2 instance do a command like `curl -X POST http://localhost:9000/hooks/{id}`. This curl uses `-X POST` to use `POST` instead of `GET` so you can send this command with your link and it should say something along the line of `"Hook rules were not satisfied."` So still inside of the EC2 instance run `sudo journalctl -u webhook.service -f` This will run the utility that will query logs, you us `-u webhook.services` to filter logs to show webhook ones then the `-f` essentially keeps the terminal open and prints logs as they happen.
@@ -141,9 +142,42 @@ To ensure it started and ran automatically you ran
 
 
 ## PROOF
+<br>
 
+### 1
+* ![Proof1.1](Images_proj7/Securitygroups.png)
+<br>
 
+* ![Proof1.2](images_proj7/instance.png)
 
+### 2
+* ![Proof2](images_proj7/Docker_proof.png)
+
+### 3
+* ![proof3](images_proj7/proof3.png)
+
+### 4
+* ![proof4](images_proj7/proof4.png)
+
+### 5
+* ![proof5](images_proj7/proof5.png)
+
+### 6
+* ![proof6](images_proj7/proof6.png)
+
+### 7
+* ![proof7](images_proj7/proof7.png)
+
+### 8
+* ![proof8](images_proj7/proof8.png)
+
+### 9
+* ![proof9](images_proj7/proof9.png)
+
+### 10
+* ![proof10.1](images_proj7/proof10_1.png)
+
+* ![proof10.2](images_proj7/proof10_2.png)
 
 
 ## Sources
@@ -168,7 +202,9 @@ To ensure it started and ran automatically you ran
 
 * [Webhooks](https://docs.github.com/en/webhooks/webhook-events-and-payloads)
 
-* This source was very helpful for understanding the different webhook events GitHub offers and how to use it on my `webhook.conf` file inside my EC2 instance. The link above was where i found `workflow_run`event (its at the bottom of the page). This allows GitHub to notify my EC2 instance when a GitHub actions workflow changes status being `success`, `failure`, `canceled` (and a few more). I chose this event as it will make my EC2 instance wait until the GitHub actions workflow has finished and ensure it was a success before building the container. `workflow_run.conclusion`. The `.conclusion` part with the `value: success` will make sure the workflow completes successfully or it wont deploy.
+* [Webhook help 2](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)
+
+* These sources were very helpful for understanding the different webhook events GitHub offers and how to use it on my `webhook.conf` file inside my EC2 instance and ong the GitHub `Webhooks` tab. The links above is where i found `workflow_run`event (its at the bottom of the page). This allows GitHub to notify my EC2 instance when a GitHub actions workflow changes status being `success`, `failure`, `canceled` (and a few more). I chose this event as it will make my EC2 instance wait until the GitHub actions workflow has finished and ensure it was a success before building the container. `workflow_run.conclusion`. The `.conclusion` part with the `value: success` will make sure the workflow completes successfully or it wont deploy.
 
 ```
 {
@@ -204,10 +240,13 @@ To ensure it started and ran automatically you ran
 * [`webhook` - Hook Rules](https://github.com/adnanh/webhook/blob/master/docs/Hook-Rules.md)
 
 
-* These are all Taken from your big bundle of sources in the project 7 Repo, I used essentially all of these sources to help me in understanding Webhooks, what the rules are for webhooks, how to validate them, how to set up the events and view them. The one at the top of `### 2` Was definitely my most used one (as seen by the notes) But collectively I opened and read through or skimmed through all of these sources to help me understanding webhooks. 
+  * These are all Taken from your big bundle of sources in the project 7 Repo, I used essentially all of these sources to help me in understanding Webhooks, what the rules are for webhooks, how to validate them, how to set up the events and view them. The one at the top of `### 2` Was definitely my most used one (as seen by the notes) But collectively I opened and read through or skimmed through all of these sources to help me understanding webhooks. 
 
 * [Create a systemd service](https://linuxhandbook.com/create-systemd-services/)
-* I used this source to help me develop the `webhook.service` that went into `/etc/systemd/system/webhook.service`
+  * I used this source to help me develop the `webhook.service` that went into `/etc/systemd/system/webhook.service`
+
+* [Journalctl help](https://oneuptime.com/blog/post/2026-03-02-how-to-view-service-logs-with-journalctl-on-ubuntu/view)
+  * This is the source I used after I used AI to help me use and better understand `journalctl` and any necessary flags.
 
 ### 3
 
@@ -242,7 +281,7 @@ To ensure it started and ran automatically you ran
   {
     "id": "redeploy",
     "execute-command": "/path/to/your/command.sh",
-    "response-message": "Redeploying API server."
+    "response-message": "Redeploying API server.",
     "trigger-rule": {
       "and": [
         {
