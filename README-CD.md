@@ -18,7 +18,7 @@
 
 ### Diagram 
 
-![alt text](images_proj7/diagram.png)
+![alt text](Images_proj7/diagram.png)
 
   * As of writing this I don't think there is anything thats not working in this project. 
 
@@ -186,54 +186,54 @@ WantedBy=multi-user.target
 * ![Proof1.1](Images_proj7/Securitygroups.png)
 <br>
 
-* ![Proof1.2](images_proj7/instance.png)
+* ![Proof1.2](Images_proj7/instance.png)
 
   * These images Prove that the security groups are set up to only allow SSH onto the EC2 instance with Wright state CIDR and my personal IPs. As well as all of the GitHub IP ranges for webhook `port 9000`
 
 ### 2
-* ![Proof2](images_proj7/Docker_proof.png)
+* ![Proof2](Images_proj7/Docker_proof.png)
 
   * This image shows the version of docker, the container running and that its all done without sudo
 
 ### 3
-* ![proof3](images_proj7/proof3.png)
+* ![proof3](Images_proj7/proof3.png)
 
   * This image shows both the site and the container running side by side.
 
 ### 4
-* ![proof4](images_proj7/proof4.png)
+* ![proof4](Images_proj7/proof4.png)
 
   * This image proves that after running a scrip theres a new container ID and its running the latest image. 
 
 ### 5
-* ![proof5](images_proj7/proof5.png)
+* ![proof5](Images_proj7/proof5.png)
 
   * This image shows me running docker inspect to show i have it set to `restart unless stopped` and that on a reboot it did restart.
 
 ### 6
-* ![proof6](images_proj7/proof6.png)
+* ![proof6](Images_proj7/proof6.png)
 
   * Here is the the current webhook output from running `sudo journalctl -u webhook.service -f` you can see live logs when the service is being ran. You can see in there it finds the definition file and reloads it.
 
 ### 7
-* ![proof7](images_proj7/proof7.png)
+* ![proof7](Images_proj7/proof7.png)
 
   * This shows that running `systemctl status webhook` shows both active and enabled and this was performed after the reboot from proof 5
 
 ### 8
-* ![proof8](images_proj7/proof8.png)
+* ![proof8](Images_proj7/proof8.png)
 
   * This image shows in github webhooks a successful delivery and the log entry for it.
 
 ### 9
-* ![proof9](images_proj7/proof9.png)
+* ![proof9](Images_proj7/proof9.png)
 
   * This shows a negative test when you run a regular `POST` request on the EC2 instance it will say not all the rules are met and not go forward with it.
 
 ### 10
-* ![proof10.1](images_proj7/proof10_1.png)
+* ![proof10.1](Images_proj7/proof10_1.png)
 
-* ![proof10.2](images_proj7/proof10_2.png)
+* ![proof10.2](Images_proj7/proof10_2.png)
 
   * These images show that after pushing a new tag I made a change to the website header and posting a new `v1.6.0` tag it ran from start to finish.
 
