@@ -297,7 +297,7 @@ WantedBy=multi-user.target
 * [`webhook` - Hook Rules](https://github.com/adnanh/webhook/blob/master/docs/Hook-Rules.md)
 
 
-  * These are all Taken from your big bundle of sources in the project 7 Repo, I used essentially all of these sources to help me in understanding Webhooks, what the rules are for webhooks, how to validate them, how to set up the events and view them. The one at the top of `### 2` Was definitely my most used one (as seen by the notes) But collectively I opened and read through or skimmed through all of these sources to help me understanding webhooks. 
+  * These are all Taken from your big bundle of sources in the project 7 Repo, I used essentially all of these sources to help me in understanding Webhooks, what the rules are for webhooks, how to validate them, how to set up the events and view them. Collectively I opened and read through or skimmed through all of these sources to help me understanding webhooks. 
 
 * [Create a systemd service](https://linuxhandbook.com/create-systemd-services/)
   * I used this source to help me develop the `webhook.service` that went into `/etc/systemd/system/webhook.service`
