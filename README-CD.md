@@ -1,6 +1,28 @@
 ## Part 4
 
-### Diagram and project explanation here. 
+### 1
+* The goal of this project is to implement a continuous deployment process that automatically will update a website that is being hosted on an AWS EC2 instance when a new version of that web content is released. 
+
+* This happens when creating and pushing a new Git version tag, it will trigger a github action workflow that builds and publishes this new versioned image to Dockerhub. Once completed a GitHub webhook sends a `POST` request to the AWS EC2 instance. The webhook service on the instance then executes a script that removes and replaces the current docker container using the new updated image. All of this allows web content on a website to be updated through a single `git tag` and `push` rather than manually connecting to the EC2 instance.
+
+* I used a good handful of tools to complete this project.
+  * GitHub: Hosts this projects repository, stores all the code for my workflow configurations, dockerfile, webhooks etc.
+  * GitHub Actions: Used to autimatically build a new Docker image when a new `git tag` is pushed to the repo.
+  * GitHub webhooks/workflow: A workflow_run event will send a webhook POST request after publishing an image to dockerhub.
+  * Docker: Used to build and run my webcontent inside of containers. A deployment script within myEC2 instance would remove that container before pulling a new image and starting a new one.
+  * DockerHub stores the images published by the GitHub actions inside of the Repo. These images when published have a new tag on them and update the latest version.
+  * AWS EC2 Hosts the website and runs the Docker container so my web content can be accessed. It hosts the webhook service that receives requests and payloads from GitHub 
+  * Webhook: The webhook service listens for incoming HTTP POST requests on the EC2 instance. The configuration file `webhook.conf` validates the incoming request with a shared secret to confirm its from GitHub. Then it executes a script if all the rules pass.
+  * Script: I made a bash script `docker_script.sh` which runs on my EC2 instance after a successful POST. This removes my existing container, pulls the latest image then runs it to serve the latest web content.
+
+
+### Diagram 
+
+![alt text](images_proj7/diagram.png)
+
+  * As of writing this I don't think there is anything thats not working in this project. 
+
+#### Sources are at the Bottom
 
 ## Part 1
 
@@ -67,7 +89,7 @@ To ensure it started and ran automatically you ran
     "execute-command": "/home/ubuntu/docker_script.sh",
 ```
 
-* (Bad place for the script lol) This alone tells it what the name is being the id, then if ran it would execute the command tied to my script that stops and removes docker container before pulling another one.
+* This alone tells it what the name is being the id, then if ran it would execute the command tied to my script that stops and removes docker container before pulling another one.
 
 
 * If you have the definition file finished you can restart the service with `sudo systemctl restart webhook.service` once restarted you can use `sudo journalctl -u webhook.service -f`
@@ -83,7 +105,7 @@ To ensure it started and ran automatically you ran
 
     ```
 
-* (Sorry a bit lengthy) This essentially walks through the set up finding the `webhooks.conf` file finding the hook with the id name i gave it then loading it.
+* This essentially walks through the set up finding the `webhooks.conf` file finding the hook with the id name i gave it then loading it.
 
 * To verify webhook is receiving payloads you do exactly what i stated above, you can run `sudo journalctl -u webhook.service -f` This gives you a live look at the service so if it receives a payload it will update live. 
     * For Docker you run `docker ps` which will load up a list of running containers. Assuming everything ran correctly and the script pulled the latest image and ran it, in `docker ps` you should see the new image and if ran quickly after running the script you should see running for a few seconds not however long it was before. 
@@ -94,11 +116,27 @@ To ensure it started and ran automatically you ran
 ### 2
 
 * Inside my webhook service file from top to bottom.
-    * the begging gives essentially the baseline details that are needed, like its `id`, what command to execute when ran, what directory its working in, a `response-message` and then a `trigger rule`.
-    * The `"and":` essentially works like normal and/or, for the `conf` file to work all sub rules below it must work as well.
-    * the first `match` is for the `type": "payload-hmac-sha256"` which is used by GitHub. this is what you compare your secret in your GitHub webhooks to. they get a `sha256` hash and if they match it confirms its the correct GitHub and continues.
-    * The second `match` was for actions. This was set to a value of `completed` from the source `payload`. This will make the webhook wait until the GitHub action completed which ensured that DockerHub will get the updated image before pulling.
-    * The Last `match` was for `workflow_run.conclusion` with a value of `success` this will make it where it will only deploy the command if it succeeds, if it doesn't it wont run the script.
+
+```
+[Unit]
+Description=Github Webhook Listener
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/webhook -hooks /etc/webhook.conf -port 9000 -verbose
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+```
+
+  * The above service file starts with [Unit] which give information and dependencies for the service. so the description is the info and the `After=netwrok.target` is the dependency that tells systemd to start the service `after` the network target has been reached
+  * `[Service]` is how the service runs. simple tells systemd that this service continuously runs. the ExecStart defines the command that systemd executes when the service starts.
+    * `/usr/bin/webhook` runs the installed webhook executable. `-hooks /etc/webhook.conf` tells webhook where to find this config file for the trigger rules. `-port 9000` is the port webhook listener will use. `-verbose` enables a detailed log so you can troubleshoot webhook activity. You can see this log with `sudo journalctl` restart=always will restart the service if its process exits.
+  * `[Install]` is the start up in this case. `WantedBy=multi-user.target` allows the service to start when the instance boots.
+
+
 * To enable and start the webhook service you would run
   * `sudo systemctl start webhook.service`
   * `sudo systemctl enable webhook.service`
@@ -120,7 +158,7 @@ To ensure it started and ran automatically you ran
     * Below that keep SSL verification on (I suppose not 100% required to stay on if you only have `http` traffic like myself but it would be required for `https`) Then `which event would you like to trigger this webhook` is important. You want to select `Let me select individual events`. Inside your `webhook.conf` again, you want to match it with the even you configured. For my case I used `Workflow_runs` as during research i saw it can be used to confirm payloads run successfully but also really important for this project, I added in a success value to `workflow_run.conclusion`. This can allow (`success`, `failure` `cancelled` or `skipped` ) so it only deploys if the workflow finished successfully. As well as a completed value to `action` this ensures my GitHub action completes before continuing. In this case it wont pull the script that pulls the new docker image until its completed from the action.
         * I chose to do `workflow_run` and the reason I used this event over something like push is sort of explained above. A requirement for this was to ensure that the GitHub action has enough time to push the new image to docker hub then allowing the EC2 instance `webhook service` to pull it once its finished. Where as Push would try to trigger the `webhook` every time a new tag or commit was pushed to the GitHub and didn't wait for GitHub action to finish making `workflow_run` better for this example.
 
-* There are a few ways to verify a successful payload delivery. The easiest being if it ran correctly you would check with `http:ec2pubip:9000/hooks/{id}` in your browser and if you make big obvious changes like I did you can see it update from the last versions. Another more simple way is going to the `Webhooks` tab in GitHub settings and the webhook will tell you if the last delivery was successful or not. Lastly (A way to confirm that it both, verify a successful payload delivery, and validate your webhook only triggers when requests are coming from GitHub). Inside of your EC2 instance do a command like `curl -X POST http://localhost:9000/hooks/{id}`. This curl uses `-X POST` to use `POST` instead of `GET` so you can send this command with your link and it should say something along the line of `"Hook rules were not satisfied."` So still inside of the EC2 instance run `sudo journalctl -u webhook.service -f` This will run the utility that will query logs, you us `-u webhook.services` to filter logs to show webhook ones then the `-f` essentially keeps the terminal open and prints logs as they happen.
+* There are a few ways to verify a successful payload delivery. The easiest being if it ran correctly you would check with `http:ec2pubip:8080` in your browser and if you make big obvious changes like I did you can see it update from the last versions. Another more simple way is going to the `Webhooks` tab in GitHub settings and the webhook will tell you if the last delivery was successful or not. Lastly (A way to confirm that it both, verify a successful payload delivery, and validate your webhook only triggers when requests are coming from GitHub). Inside of your EC2 instance do a command like `curl -X POST http://localhost:9000/hooks/{id}`. This curl uses `-X POST` to use `POST` instead of `GET` so you can send this command with your link and it should say something along the line of `"Hook rules were not satisfied."` So still inside of the EC2 instance run `sudo journalctl -u webhook.service -f` This will run the utility that will query logs, you use `-u webhook.services` to filter logs to show webhook ones then the `-f` essentially keeps the terminal open and prints logs as they happen.
 
 
 
@@ -135,7 +173,7 @@ To ensure it started and ran automatically you ran
 #### Docker
 * Dockerhub webhooks are limited to push events only with no native support for image deletion, tag  removal, vulnerability scan completion etc. So when a push event occurs docker hub sends a JSON payload.
 
-* Dockerhub webhooks can't verifiy the sender came from docker hub. When the server recives a post request at its webhook URL, it sees a plain JSON body with no integrated way to add a signature or secret.
+* Dockerhub webhooks can't verify the sender came from docker hub. When the server receives a post request at its webhook URL, it sees a plain JSON body with no integrated way to add a signature or secret.
 
 * For this deployment I would use GitHub webhooks because GitHub has many native features that are designed to help with deployment and Continuous integration. Adding ways to make it only accept traffic from a verified source and ways to make it stop and wait for something to finish. Unlike DockerHub which simply responds to receiving a POST to its URL.
 
@@ -150,35 +188,54 @@ To ensure it started and ran automatically you ran
 
 * ![Proof1.2](images_proj7/instance.png)
 
+  * These images Prove that the security groups are set up to only allow SSH onto the EC2 instance with Wright state CIDR and my personal IPs. As well as all of the GitHub IP ranges for webhook `port 9000`
+
 ### 2
 * ![Proof2](images_proj7/Docker_proof.png)
+
+  * This image shows the version of docker, the container running and that its all done without sudo
 
 ### 3
 * ![proof3](images_proj7/proof3.png)
 
+  * This image shows both the site and the container running side by side.
+
 ### 4
 * ![proof4](images_proj7/proof4.png)
+
+  * This image proves that after running a scrip theres a new container ID and its running the latest image. 
 
 ### 5
 * ![proof5](images_proj7/proof5.png)
 
+  * This image shows me running docker inspect to show i have it set to `restart unless stopped` and that on a reboot it did restart.
+
 ### 6
 * ![proof6](images_proj7/proof6.png)
+
+  * Here is the the current webhook output from running `sudo journalctl -u webhook.service -f` you can see live logs when the service is being ran. You can see in there it finds the definition file and reloads it.
 
 ### 7
 * ![proof7](images_proj7/proof7.png)
 
+  * This shows that running `systemctl status webhook` shows both active and enabled and this was performed after the reboot from proof 5
+
 ### 8
 * ![proof8](images_proj7/proof8.png)
 
+  * This image shows in github webhooks a successful delivery and the log entry for it.
+
 ### 9
 * ![proof9](images_proj7/proof9.png)
+
+  * This shows a negative test when you run a regular `POST` request on the EC2 instance it will say not all the rules are met and not go forward with it.
 
 ### 10
 * ![proof10.1](images_proj7/proof10_1.png)
 
 * ![proof10.2](images_proj7/proof10_2.png)
 
+  * These images show that after pushing a new tag I made a change to the website header and posting a new `v1.6.0` tag it ran from start to finish.
 
 ## Sources
 
